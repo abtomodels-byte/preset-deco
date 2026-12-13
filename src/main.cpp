@@ -2,7 +2,6 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <fmt/format.h>
 #include <cmath>
-#include <cstdint>
 #include <set>
 #include <string>
 #include <utility>
@@ -12,21 +11,21 @@ using namespace geode::prelude;
 
 struct StylePalette {
     const char* name;
-    ccColor3B c1;
-    ccColor3B c2;
-    ccColor3B c3;
-    ccColor3B c4;
-    ccColor3B c5;
+    ccColor3B c1; // ровная заливка блока
+    ccColor3B c2; // яркая рамка и заливка шипов
+    ccColor3B c3; // блик и обводка шипов
+    ccColor3B c4; // спокойная внутренняя панель и тень
+    ccColor3B c5; // тёмный внешний контур
 };
 
 static const std::vector<StylePalette> STYLES = {
     {
         "Bloodbath",
-        {28, 5, 8},
-        {225, 22, 26},
-        {255, 118, 72},
-        {96, 10, 16},
-        {10, 2, 4}
+        {34, 8, 12},
+        {225, 28, 32},
+        {255, 130, 90},
+        {64, 14, 20},
+        {14, 4, 6}
     },
     {
         "Tidal Wave",
@@ -54,11 +53,11 @@ static const std::vector<StylePalette> STYLES = {
     },
     {
         "Slaughterhouse",
-        {18, 2, 4},
-        {192, 0, 18},
-        {255, 68, 68},
-        {64, 4, 10},
-        {6, 0, 2}
+        {26, 5, 8},
+        {205, 14, 28},
+        {255, 84, 84},
+        {58, 10, 16},
+        {10, 2, 4}
     },
     {
         "Limbo",
@@ -70,27 +69,21 @@ static const std::vector<StylePalette> STYLES = {
     },
     {
         "Acheron",
-        {24, 24, 28},
+        {28, 28, 34},
         {158, 162, 174},
         {235, 238, 245},
         {52, 54, 62},
-        {8, 8, 10}
+        {10, 10, 12}
     },
     {
         "Nine Circles",
-        {14, 14, 34},
+        {18, 18, 40},
         {255, 58, 142},
         {120, 248, 255},
         {48, 22, 88},
-        {6, 4, 14}
+        {8, 6, 16}
     }
 };
-
-static uint32_t cellHash(int gx, int gy) {
-    uint32_t h = static_cast<uint32_t>(gx * 374761393 + gy * 668265263);
-    h = (h ^ (h >> 13)) * 1274126177u;
-    return h ^ (h >> 16);
-}
 
 static void applyChannelColor(LevelEditorLayer* layer, int channel, ccColor3B col) {
     if (!layer || !layer->m_levelSettings || !layer->m_levelSettings->m_effectManager) return;
@@ -190,6 +183,7 @@ class $modify(PresetEditorUI, EditorUI) {
 
         std::string out;
 
+        // Ровные цельные панели без плюсиков, ромбов и объектов в небе
         for (auto* obj : solidBlocks) {
             auto pos = obj->getPosition();
             int gx = static_cast<int>(std::lround((pos.x - 15.f) / GRID));
@@ -199,108 +193,42 @@ class $modify(PresetEditorUI, EditorUI) {
             bool hasDown = occupied.count({gx, gy - 1}) > 0;
             bool hasLeft = occupied.count({gx - 1, gy}) > 0;
             bool hasRight = occupied.count({gx + 1, gy}) > 0;
-            bool hasUpLeft = occupied.count({gx - 1, gy + 1}) > 0;
-            bool hasUpRight = occupied.count({gx + 1, gy + 1}) > 0;
-            uint32_t h = cellHash(gx, gy);
 
             out += fmt::format("1,1,2,{},3,{},21,5,24,-4;", pos.x, pos.y);
-            out += fmt::format("1,211,2,{},3,{},21,5,24,-3;", pos.x, pos.y);
-            out += fmt::format("1,211,2,{},3,{},21,1,24,-2,128,0.92,129,0.92;", pos.x, pos.y);
+            out += fmt::format("1,211,2,{},3,{},21,1,24,-2;", pos.x, pos.y);
             out += fmt::format(
-                "1,211,2,{},3,{},21,4,24,-1,128,0.88,129,0.34,35,0.72;",
-                pos.x, pos.y - 7.8f
+                "1,211,2,{},3,{},21,4,24,-1,128,0.84,129,0.84;",
+                pos.x, pos.y
             );
             out += fmt::format(
-                "1,211,2,{},3,{},21,3,24,-1,128,0.84,129,0.12,35,0.18;",
-                pos.x, pos.y + 9.2f
+                "1,211,2,{},3,{},21,1,24,0,128,0.72,129,0.72;",
+                pos.x, pos.y
             );
-
-            uint32_t variant = h % 4u;
-            if (variant == 0u) {
-                out += fmt::format("1,211,2,{},3,{},21,4,24,0,128,0.62,129,0.62;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,1,24,1,128,0.44,129,0.44;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,3,24,2,128,0.14,129,0.14;", pos.x, pos.y);
-            } else if (variant == 1u) {
-                out += fmt::format("1,211,2,{},3,{},21,4,24,0,128,0.78,129,0.12;", pos.x, pos.y + 5.f);
-                out += fmt::format("1,211,2,{},3,{},21,4,24,0,128,0.78,129,0.12;", pos.x, pos.y - 5.f);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,1,128,0.12,129,0.56,35,0.65;", pos.x - 6.f, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,1,128,0.08,129,0.56,35,0.40;", pos.x + 6.f, pos.y);
-            } else if (variant == 2u) {
-                out += fmt::format("1,211,2,{},3,{},21,4,24,0,128,0.46,129,0.46,6,45;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,1,128,0.20,129,0.20,6,45;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,3,24,2,128,0.08,129,0.08,6,45;", pos.x, pos.y);
-            } else {
-                out += fmt::format("1,211,2,{},3,{},21,4,24,0,128,0.74,129,0.74;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,5,24,1,128,0.52,129,0.52;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,2,128,0.32,129,0.08;", pos.x, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,2,128,0.08,129,0.32;", pos.x, pos.y);
-            }
-
-            if (!hasUp && !hasDown) {
-                out += fmt::format("1,211,2,{},3,{},21,2,24,2,128,0.96,129,0.08,35,0.75;", pos.x, pos.y);
-            }
-            if (!hasLeft && !hasRight) {
-                out += fmt::format("1,211,2,{},3,{},21,2,24,2,128,0.08,129,0.96,35,0.75;", pos.x, pos.y);
-            }
+            out += fmt::format(
+                "1,211,2,{},3,{},21,4,24,1,128,0.72,129,0.22;",
+                pos.x, pos.y - 7.5f
+            );
 
             if (!hasUp) {
-                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,1.0,129,0.20;", pos.x, pos.y + 12.2f);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,1.0,129,0.11;", pos.x, pos.y + 12.5f);
-                out += fmt::format("1,211,2,{},3,{},21,3,24,4,128,0.84,129,0.045;", pos.x, pos.y + 13.0f);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,1,128,1.0,129,0.34,35,0.24;", pos.x, pos.y + 8.f);
-
-                if ((h % 3u) == 0u) {
-                    float lift = 34.f + static_cast<float>(h % 26u);
-                    out += fmt::format(
-                        "1,211,2,{},3,{},6,45,21,2,24,-4,128,0.24,129,0.24,35,0.32;",
-                        pos.x, pos.y + lift
-                    );
-                    out += fmt::format(
-                        "1,211,2,{},3,{},6,45,21,3,24,-3,128,0.10,129,0.10,35,0.55;",
-                        pos.x, pos.y + lift
-                    );
-                    out += fmt::format(
-                        "1,211,2,{},3,{},21,3,24,-5,128,0.03,129,1.1,35,0.20;",
-                        pos.x, pos.y + lift * 0.55f
-                    );
-                }
+                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,1.0,129,0.18;", pos.x, pos.y + 12.3f);
+                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,1.0,129,0.10;", pos.x, pos.y + 12.6f);
+                out += fmt::format("1,211,2,{},3,{},21,3,24,4,128,0.92,129,0.04;", pos.x, pos.y + 13.1f);
             }
-
             if (!hasDown) {
-                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,1.0,129,0.16;", pos.x, pos.y - 12.8f);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,0.96,129,0.08;", pos.x, pos.y - 12.8f);
+                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,1.0,129,0.15;", pos.x, pos.y - 12.8f);
+                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,1.0,129,0.07;", pos.x, pos.y - 12.8f);
             }
-
             if (!hasLeft) {
-                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,0.16,129,1.0;", pos.x - 12.8f, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,0.08,129,0.96;", pos.x - 12.8f, pos.y);
+                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,0.15,129,1.0;", pos.x - 12.8f, pos.y);
+                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,0.07,129,1.0;", pos.x - 12.8f, pos.y);
             }
             if (!hasRight) {
-                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,0.16,129,1.0;", pos.x + 12.8f, pos.y);
-                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,0.08,129,0.96;", pos.x + 12.8f, pos.y);
-            }
-
-            if (!hasUp && !hasLeft) {
-                out += fmt::format("1,211,2,{},3,{},21,3,24,5,128,0.18,129,0.18;", pos.x - 11.f, pos.y + 11.f);
-            }
-            if (!hasUp && !hasRight) {
-                out += fmt::format("1,211,2,{},3,{},21,3,24,5,128,0.18,129,0.18;", pos.x + 11.f, pos.y + 11.f);
-            }
-            if (!hasDown && !hasLeft) {
-                out += fmt::format("1,211,2,{},3,{},21,3,24,5,128,0.15,129,0.15;", pos.x - 11.f, pos.y - 11.f);
-            }
-            if (!hasDown && !hasRight) {
-                out += fmt::format("1,211,2,{},3,{},21,3,24,5,128,0.15,129,0.15;", pos.x + 11.f, pos.y - 11.f);
-            }
-            if (hasUp && hasLeft && !hasUpLeft) {
-                out += fmt::format("1,211,2,{},3,{},21,2,24,4,128,0.14,129,0.14;", pos.x - 11.5f, pos.y + 11.5f);
-            }
-            if (hasUp && hasRight && !hasUpRight) {
-                out += fmt::format("1,211,2,{},3,{},21,2,24,4,128,0.14,129,0.14;", pos.x + 11.5f, pos.y + 11.5f);
+                out += fmt::format("1,211,2,{},3,{},21,5,24,2,128,0.15,129,1.0;", pos.x + 12.8f, pos.y);
+                out += fmt::format("1,211,2,{},3,{},21,2,24,3,128,0.07,129,1.0;", pos.x + 12.8f, pos.y);
             }
         }
 
-        // Склоны, шипы, орбы и остальные объекты без ромбов и без сдвига масштаба
+        // Шипы: яркая заливка (2) и светлая обводка (3); склоны и остальное: 1 и 2
         for (auto* obj : otherObjects) {
             auto pos = obj->getPosition();
             int id = obj->m_objectID;
@@ -309,8 +237,9 @@ class $modify(PresetEditorUI, EditorUI) {
             float rot = obj->getRotation();
             float sx = obj->getScaleX();
             float sy = obj->getScaleY();
-            int cMain = (obj->m_objectType == GameObjectType::Hazard) ? 5 : 1;
-            int cDetail = (obj->m_objectType == GameObjectType::Hazard) ? 2 : 2;
+            bool isHazard = (obj->m_objectType == GameObjectType::Hazard);
+            int cMain = isHazard ? 2 : 1;
+            int cDetail = isHazard ? 3 : 2;
 
             out += fmt::format(
                 "1,{},2,{},3,{},4,{},5,{},6,{},21,{},22,{},24,2,128,{},129,{};",
