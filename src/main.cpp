@@ -12,50 +12,40 @@ using namespace geode::prelude;
 
 struct StylePalette {
     const char* name;
-    ccColor3B c1; // основа / заливка
-    ccColor3B c2; // рамка / грани
-    ccColor3B c3; // верхний блик / кромка
-    ccColor3B c4; // внутренний акцент / glow
-    int baseObj;
-    int edgeObj;
-    int topObj;
-    int detailA;
-    int detailB;
-    int glowObj;
+    ccColor3B c1; // заливка блока
+    ccColor3B c2; // рамка по краям
+    ccColor3B c3; // верхняя полоса / блик
+    ccColor3B c4; // внутренний узор
 };
 
 static const std::vector<StylePalette> STYLES = {
     {
         "Bloodbath Hell",
-        {24, 4, 6},
-        {215, 22, 22},
-        {255, 85, 55},
-        {140, 0, 12},
-        211, 5, 503, 18, 7, 1011
+        {22, 4, 6},
+        {210, 20, 20},
+        {255, 80, 50},
+        {110, 10, 18}
     },
     {
         "Tidal Wave Beach",
         {58, 152, 184},
         {224, 134, 166},
         {235, 250, 255},
-        {118, 214, 222},
-        211, 7, 503, 5, 18, 1011
+        {98, 198, 214}
     },
     {
         "ReTraY Clean",
         {38, 66, 128},
         {122, 194, 255},
         {240, 250, 255},
-        {78, 132, 218},
-        211, 5, 503, 7, 18, 1011
+        {68, 118, 205}
     },
     {
         "Sonar Grid",
         {22, 28, 42},
         {74, 232, 198},
         {190, 255, 242},
-        {42, 128, 136},
-        211, 7, 503, 18, 5, 1011
+        {38, 110, 122}
     }
 };
 
@@ -137,18 +127,20 @@ class $modify(PresetEditorUI, EditorUI) {
 
         constexpr float GRID = 30.f;
         std::set<std::pair<int, int>> occupied;
-        std::vector<GameObject*> blocks;
+        std::vector<GameObject*> solidBlocks;
 
         for (auto* obj : CCArrayExt<GameObject*>(selected)) {
-            auto p = obj->getPosition();
-            int gx = static_cast<int>(std::lround((p.x - 15.f) / GRID));
-            int gy = static_cast<int>(std::lround((p.y - 15.f) / GRID));
-            occupied.insert({gx, gy});
-            blocks.push_back(obj);
+            if (obj->m_objectType == GameObjectType::Solid) {
+                auto p = obj->getPosition();
+                int gx = static_cast<int>(std::lround((p.x - 15.f) / GRID));
+                int gy = static_cast<int>(std::lround((p.y - 15.f) / GRID));
+                occupied.insert({gx, gy});
+                solidBlocks.push_back(obj);
+            }
         }
 
         std::string out;
-        for (auto* obj : blocks) {
+        for (auto* obj : solidBlocks) {
             auto pos = obj->getPosition();
             int gx = static_cast<int>(std::lround((pos.x - 15.f) / GRID));
             int gy = static_cast<int>(std::lround((pos.y - 15.f) / GRID));
@@ -158,58 +150,73 @@ class $modify(PresetEditorUI, EditorUI) {
             bool hasLeft = occupied.count({gx - 1, gy}) > 0;
             bool hasRight = occupied.count({gx + 1, gy}) > 0;
             uint32_t h = cellHash(gx, gy);
-            int flipX = (h & 1u) ? 1 : 0;
 
-            // Базовая заливка клетки
+            // Твёрдая основа (ID 1) ровно в той же клетке, чтобы игрок не проваливался
             out += fmt::format(
-                "1,{},2,{},3,{},21,1,24,-2,4,{};",
-                st.baseObj, pos.x, pos.y, flipX
+                "1,1,2,{},3,{},21,1,24,-3;",
+                pos.x, pos.y
             );
 
-            // Внутренний узор с чередованием по сетке
-            if ((h % 3u) != 0u) {
-                int det = ((h >> 2) & 1u) ? st.detailA : st.detailB;
+            // Сплошная цветная заливка (ID 211 — мирный декоративный квадрат)
+            out += fmt::format(
+                "1,211,2,{},3,{},21,1,24,-2;",
+                pos.x, pos.y
+            );
+
+            // Внутренняя геометрия из полос ID 211 с чередованием по сетке
+            if ((h & 1u) == 0u) {
                 out += fmt::format(
-                    "1,{},2,{},3,{},21,4,24,-1,4,{},32,0.85;",
-                    det, pos.x, pos.y, flipX
+                    "1,211,2,{},3,{},21,4,24,-1,128,0.65,129,0.22;",
+                    pos.x, pos.y
+                );
+            } else {
+                out += fmt::format(
+                    "1,211,2,{},3,{},21,4,24,-1,128,0.22,129,0.65;",
+                    pos.x, pos.y
                 );
             }
 
-            // Верхняя открытая грань (пол)
+            // Верхняя кромка и блик только там, где сверху пусто
             if (!hasUp) {
                 out += fmt::format(
-                    "1,{},2,{},3,{},21,3,24,2;",
-                    st.topObj, pos.x, pos.y + 12.f
+                    "1,211,2,{},3,{},21,2,24,1,128,1.0,129,0.16;",
+                    pos.x, pos.y + 12.6f
                 );
                 out += fmt::format(
-                    "1,{},2,{},3,{},21,4,24,3,32,0.75;",
-                    st.glowObj, pos.x, pos.y + 10.f
+                    "1,211,2,{},3,{},21,3,24,2,128,0.88,129,0.06;",
+                    pos.x, pos.y + 10.2f
                 );
             }
 
-            // Нижняя, левая и правая открытые кромки
+            // Нижняя, левая и правая рамки только по внешним краям конструкции
             if (!hasDown) {
                 out += fmt::format(
-                    "1,{},2,{},3,{},21,2,24,1,5,1;",
-                    st.edgeObj, pos.x, pos.y - 11.f
+                    "1,211,2,{},3,{},21,2,24,1,128,1.0,129,0.14;",
+                    pos.x, pos.y - 12.9f
                 );
             }
             if (!hasLeft) {
                 out += fmt::format(
-                    "1,{},2,{},3,{},21,2,24,1,6,90;",
-                    st.edgeObj, pos.x - 11.f, pos.y
+                    "1,211,2,{},3,{},21,2,24,1,128,0.14,129,1.0;",
+                    pos.x - 12.9f, pos.y
                 );
             }
             if (!hasRight) {
                 out += fmt::format(
-                    "1,{},2,{},3,{},21,2,24,1,6,270;",
-                    st.edgeObj, pos.x + 11.f, pos.y
+                    "1,211,2,{},3,{},21,2,24,1,128,0.14,129,1.0;",
+                    pos.x + 12.9f, pos.y
                 );
             }
         }
 
+        // Удаляем старые выделенные блоки перед вставкой новых на их же место
+        for (auto* obj : solidBlocks) {
+            m_editorLayer->removeObject(obj, false);
+        }
+        this->deselectAll();
+
         if (!out.empty()) {
-            m_editorLayer->createObjectsFromString(out, true, true);
+            m_editorLayer->createObjectsFromString(out, false, false);
         }
 
         if (m_fields->activePopup) {
