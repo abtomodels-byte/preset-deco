@@ -1,0 +1,11 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "android": "2.2091"
+  },
+  "version": "v1.0.0",
+  "id": "you.preset-deco",
+  "name": "Preset Deco",
+  "developer": "you",
+  "description": "Applies block decoration presets inspired by popular GD levels."
+}
