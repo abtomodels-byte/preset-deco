@@ -118,7 +118,7 @@ class $modify(PresetEditorUI, EditorUI) {
         }
 
         if (!objString.empty()) {
-            this->createObjectsFromString(objString, true, true);
+            m_editorLayer->createObjectsFromString(objString, true, true);
         }
     }
 };
